@@ -144,7 +144,6 @@ jobs:
           name: tfplan
           path: |
             ${{ inputs.tf_root }}/${{ env.TF_PLAN_FILE }}
-            ${{ inputs.tf_root }}/plan.txt
           retention-days: 5
 
       - name: Append plan to summary
@@ -199,13 +198,6 @@ jobs:
         with:
           name: tfplan
           path: ${{ inputs.tf_root }}
-
-      - name: Prepare plan file
-        if: ${{ !inputs.enabled_destroy }}
-        run: |
-          set -euo pipefail
-          mv tfplan/tfplan "${{ env.TF_PLAN_FILE }}"
-          rm -rf tfplan
 
       - name: Terraform apply
         if: ${{ !inputs.enabled_destroy }}
