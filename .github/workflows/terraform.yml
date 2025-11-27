@@ -7,8 +7,13 @@ on:
         description: "デプロイ環境 (例: dev/stg/prd)"
         required: true
         type: string
-      destroy:
-        description: "apply の代わりに Terraform destroy を実行"
+      enabled_apply:
+          description: "apply を実行するかの有無"
+          required: false
+          default: false
+          type: boolean
+      enabled_destroy:
+        description: "destroy を実行するかの有無"
         required: false
         default: false
         type: boolean
@@ -124,7 +129,7 @@ jobs:
         run: |
           set -euo pipefail
           PLAN_FLAGS=""
-          if [[ "${{ inputs.destroy }}" == "true" ]]; then
+          if [[ "${{ inputs.enabled_destroy }}" == "true" ]]; then
             PLAN_FLAGS="-destroy"
           fi
           terraform plan ${PLAN_FLAGS} \
@@ -148,11 +153,11 @@ jobs:
           printf '### Terraform plan (%s)\n' "${{ inputs.env }}" >> "$GITHUB_STEP_SUMMARY"
           cat plan.txt >> "$GITHUB_STEP_SUMMARY"
 
-  apply_or_destroy:
-    name: Apply or Destroy
+  apply:
+    name: Apply
     runs-on: ubuntu-latest
     needs: plan
-    if: ${{ needs.plan.result == 'success' }}
+    if: ${{ needs.plan.result == 'success' && inputs.enabled_apply }}
     defaults:
       run:
         shell: bash
@@ -189,27 +194,27 @@ jobs:
             -input=false -reconfigure
 
       - name: Download plan artifact
-        if: ${{ !inputs.destroy }}
+        if: ${{ !inputs.enabled_destroy }}
         uses: actions/download-artifact@v4
         with:
           name: tfplan
           path: ${{ inputs.tf_root }}
 
       - name: Prepare plan file
-        if: ${{ !inputs.destroy }}
+        if: ${{ !inputs.enabled_destroy }}
         run: |
           set -euo pipefail
           mv tfplan/tfplan "${{ env.TF_PLAN_FILE }}"
           rm -rf tfplan
 
       - name: Terraform apply
-        if: ${{ !inputs.destroy }}
+        if: ${{ !inputs.enabled_destroy }}
         run: |
           set -euo pipefail
           terraform apply -auto-approve -input=false "${{ env.TF_PLAN_FILE }}"
 
       - name: Terraform destroy
-        if: ${{ inputs.destroy }}
+        if: ${{ inputs.enabled_destroy }}
         run: |
           set -euo pipefail
           terraform destroy -auto-approve -input=false -var-file="${{ env.TF_VARS_FILE }}"
